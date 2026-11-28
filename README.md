@@ -9,7 +9,20 @@ A normal unzip of a 100 GB game needs room for the archive **and** the extracted
 files. ShrinkZip hands the archive's space back *while* it extracts, so the game
 fits on a drive that couldn't hold both.
 
-![ShrinkZip](docs/screenshot-light.png)
+![ShrinkZip extracting a 1.5 GB zip: 67% done, and only 512 MB of the zip is left](docs/running-light.png)
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><b>Ready</b>: tick <i>Keep the archive</i> / <i>Keep the originals</i> if you want to keep them</td>
+    <td align="center"><b>Dark mode</b> follows your Windows setting</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshot-light.png" alt="ShrinkZip window, ready, with the Keep options" width="420"></td>
+    <td><img src="docs/running-dark.png" alt="ShrinkZip extracting, dark mode" width="420"></td>
+  </tr>
+</table>
 
 ## Download
 
