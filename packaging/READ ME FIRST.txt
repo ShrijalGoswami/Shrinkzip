@@ -1,0 +1,56 @@
+ShrinkZip - extract .zip and .rar files WITHOUT needing double the disk space
+===========================================================================
+
+A normal unzip needs room for the archive AND the extracted files. ShrinkZip
+gives the archive's space back while it extracts, so a 120 GB game archive can
+be extracted on a drive that doesn't have another 120 GB free.
+
+Games that keep almost everything in ONE giant file (for example a 45 GB
+re_chunk_000.pak) work too. Such a file is written in pieces, and the archive's
+space is freed while it is being written, so only about 1 GB of working space is
+needed (normal Windows NTFS drives). This works for zips and for RARs.
+
+For a compressed RAR split into parts (part1.rar, part2.rar, ...) whose giant file
+only fits this way, ShrinkZip ASKS FIRST. That one file must then be unpacked in
+one go: it can't be paused, and if it gets interrupted (power cut), it can't be
+finished and the archive must be downloaded again. Everything else stays safe.
+
+
+HOW TO START
+1. Extract this folder anywhere (for example to the Desktop).
+2. Double-click ShrinkZip.exe. Nothing else needs to be installed.
+   Windows may show "Windows protected your PC" because the program isn't
+   code-signed. Click "More info", then "Run anyway".
+3. Either use the buttons in the window, or click
+   "Install (add to right-click menu)". No admin rights are needed. After that:
+     right-click a .zip / .rar  ->  "ShrinkZip: Extract here (saves space)"
+     right-click a folder       ->  "ShrinkZip: Compress to .zip"
+   On Windows 11 these are under "Show more options".
+
+
+IMPORTANT - PLEASE READ
+* Extracting USES UP the archive. When it finishes, the .zip/.rar is gone and
+  only the extracted files remain; that is how it saves space. Try it first on
+  a COPY of some archive. To keep the archive, use
+  "Extract here, keep the archive" (then the full space is needed).
+* Before it starts, ShrinkZip shows how much space it needs and asks you to
+  confirm. If the space isn't enough, it refuses and changes nothing.
+* Extract onto the SAME drive the archive is on, otherwise no space is saved.
+* You can stop at any moment: press Pause, close the window, even a power cut.
+  Nothing is lost. It continues next time, automatically when Windows starts.
+* Split RARs (game.part1.rar, game.part2.rar, ...): keep all parts in one
+  folder and right-click ANY of them.
+* Not supported: password-protected archives, .7z files.
+
+
+ABOUT UnRAR.exe
+UnRAR.exe is free software from RARLAB (www.rarlab.com), included unchanged so
+.rar files work even without WinRAR. Keep it next to ShrinkZip.exe. RAR
+decompression is RARLAB's; ShrinkZip only decides what is safe to cut.
+
+
+LICENCE
+ShrinkZip is free, open-source software under the MIT licence (see LICENSE).
+It comes with NO WARRANTY: you use it at your own risk. THIRD-PARTY-NOTICES.txt
+lists the other free software inside it and their licences.
+Source code, updates and bug reports: https://github.com/ShrijalGoswami/Shrinkzip

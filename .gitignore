@@ -1,0 +1,21 @@
+# build output (published on GitHub Releases instead of in the source)
+ShrinkZip.exe
+release/
+.build/
+build/
+dist/
+*.spec
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ShrinkZip's own progress files, if a test or a job runs inside this folder
+*.shrinkzip-*
+.shrinkzip-part
+.shrinkzip-rar-tmp*
+
+# work in progress, not part of a release yet
+shrinkparts.py
