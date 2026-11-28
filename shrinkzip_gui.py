@@ -3,14 +3,17 @@ ShrinkZip - the desktop app around shrinkzip.py.
 
 Open it with a double-click, or (after "Install") right-click in Explorer:
     a .zip/.rar  ->  ShrinkZip: Extract here / Extract to... / Extract here, keep the archive
-    a folder     ->  ShrinkZip: Compress to .zip
+    a folder     ->  ShrinkZip: Compress to .zip / Compress to .zip, keep the originals
+
+In the window, "Keep the archive" / "Keep the originals" do the same (remembered).
 
 Unfinished jobs continue by themselves the next time Windows starts.
 
 Command line (what the right-click menu runs):
     ShrinkZip.exe [PATH ...]            .zip -> extract here, folder -> compress
     ShrinkZip.exe --unzip-to PATH       ask where to extract
-    ShrinkZip.exe --unzip-keep PATH     extract, keep the zip
+    ShrinkZip.exe --unzip-keep PATH     extract, keep the archive
+    ShrinkZip.exe --zip-keep PATH       compress, keep the originals
     ShrinkZip.exe --resume              continue unfinished jobs (used at Windows start)
     ShrinkZip.exe --install | --uninstall
 """
@@ -66,7 +69,9 @@ MENU = [  # (shell key, verb, label, flag)
     (RAR_SHELL, "ShrinkZip.1here", "ShrinkZip: Extract here (saves space)", "--unzip"),
     (RAR_SHELL, "ShrinkZip.2to", "ShrinkZip: Extract to...", "--unzip-to"),
     (RAR_SHELL, "ShrinkZip.3keep", "ShrinkZip: Extract here, keep the archive", "--unzip-keep"),
-    (DIR_SHELL, "ShrinkZip.zip", "ShrinkZip: Compress to .zip", "--zip"),
+    (DIR_SHELL, "ShrinkZip.zip", "ShrinkZip: Compress to .zip (saves space)", "--zip"),
+    (DIR_SHELL, "ShrinkZip.zipkeep", "ShrinkZip: Compress to .zip, keep the originals",
+     "--zip-keep"),
 ]
 
 TEST_AUTO = os.environ.get("SHRINKZIP_TEST_AUTO") == "1"     # tests: say yes, close when idle
@@ -97,7 +102,8 @@ def write_json(path, obj):
 
 
 def settings():
-    s = {"auto_resume": True, "extract_mode": "beside", "extract_folder": ""}
+    s = {"auto_resume": True, "extract_mode": "beside", "extract_folder": "",
+         "extract_keep": False, "compress_keep": False}
     s.update(read_json(SETTINGS_FILE, {}))
     return s
 
@@ -359,9 +365,10 @@ def jobs_for_paths(paths, mode="auto", into=None, level=6):
     jobs = []
     for p in paths:
         p = os.path.abspath(p)
-        if mode == "zip" or (mode == "auto" and os.path.isdir(p)):
+        if mode in ("zip", "zip-keep") or (mode == "auto" and os.path.isdir(p)):
             archive = os.path.normpath(p) + ".zip"
-            jobs.append({"kind": "zip", "archive": archive, "sources": [p], "level": level})
+            jobs.append({"kind": "zip", "archive": archive, "sources": [p], "level": level,
+                         "keep": mode == "zip-keep"})
         elif mode == "auto" and os.path.exists(p + core.ZIP_JOURNAL_SUFFIX):
             jobs.append({"kind": "zip", "archive": p, "sources": []})
         else:                                   # .zip or .rar (any part of a split RAR)
@@ -383,7 +390,7 @@ def run_job(job):
                                      keep=job.get("keep", False), overwrite=False,
                                      yes=job.get("yes", False), force=False))
         return core.cmd_zip(ns(archive=archive, sources=job.get("sources", []),
-                               keep=False, level=job.get("level", 6),
+                               keep=job.get("keep", False), level=job.get("level", 6),
                                yes=job.get("yes", False), force=False))
 
 
@@ -739,13 +746,23 @@ class App:
         acts.pack(fill="x", pady=(16, 0))
         acts.columnconfigure(0, weight=1, uniform="a")
         acts.columnconfigure(1, weight=1, uniform="a")
-        self.btn_unzip = self.action(acts, 0, "Extract",
-                                     "A .zip or .rar file (also split into parts). The archive "
-                                     "shrinks while your files come out.",
-                                     "Choose archive...", self.pick_zip, accent=True)
-        self.btn_zip = self.action(acts, 1, "Compress",
-                                   "A folder into a .zip. Each original is removed once it's "
-                                   "safely inside.", "Choose folder...", self.pick_folder)
+        s0 = settings()
+        self.keep_archive = tk.BooleanVar(value=s0["extract_keep"])
+        self.keep_originals = tk.BooleanVar(value=s0["compress_keep"])
+        self.btn_unzip = self.action(
+            acts, 0, "Extract",
+            ("A .zip or .rar file (also split into parts). The archive shrinks while your "
+             "files come out.",
+             "A .zip or .rar file (also split into parts). The archive is kept, so this "
+             "needs the full space."),
+            "Choose archive...", self.pick_zip, self.keep_archive, "Keep the archive",
+            "extract_keep", accent=True)
+        self.btn_zip = self.action(
+            acts, 1, "Compress",
+            ("A folder into a .zip. Each original is removed once it's safely inside.",
+             "A folder into a .zip. The originals are kept, so this needs the full space."),
+            "Choose folder...", self.pick_folder, self.keep_originals, "Keep the originals",
+            "compress_keep")
 
         # progress (when idle with unfinished jobs, it lists them instead)
         ttk.Label(outer, text="Progress", style="Section.TLabel").pack(anchor="w", pady=(14, 5))
@@ -863,17 +880,30 @@ class App:
         r.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(0, (sh - h) // 2 - 40)}")
         dark_title_bar(r, th.dark)
 
-    def action(self, parent, col, title, text, button, command, accent=False):
+    def action(self, parent, col, title, texts, button, command, keep_var, keep_label,
+               setting, accent=False):
+        """An action card: title, a description that follows the 'keep' checkbox,
+        the button and the checkbox (remembered between runs)."""
         outer = tk.Frame(parent, background=self.theme.border)
         outer.grid(row=0, column=col, sticky="nsew", padx=(0, 8) if col == 0 else (8, 0))
         inner = ttk.Frame(outer, style="Panel.TFrame", padding=(18, 14))
         inner.pack(fill="both", expand=True, padx=1, pady=1)
         ttk.Label(inner, text=title, style="PanelTitle.TLabel").pack(anchor="w")
-        ttk.Label(inner, text=text, style="PanelMuted.TLabel", wraplength=300,
+        desc = tk.StringVar()
+
+        def changed(*_):
+            desc.set(texts[1] if keep_var.get() else texts[0])
+        changed()
+        ttk.Label(inner, textvariable=desc, style="PanelMuted.TLabel", wraplength=300,
                   justify="left").pack(anchor="w", pady=(4, 14), fill="x")
-        b = ttk.Button(inner, text=button, command=command,
+        row = ttk.Frame(inner, style="Panel.TFrame")
+        row.pack(fill="x")
+        b = ttk.Button(row, text=button, command=command,
                        style="Accent.TButton" if accent else "TButton")
-        b.pack(anchor="w")
+        b.pack(side="left")
+        ttk.Checkbutton(row, text=keep_label, variable=keep_var, style="Panel.TCheckbutton",
+                        command=lambda: (changed(), save_setting(setting, bool(keep_var.get())))
+                        ).pack(side="left", padx=(14, 0))
         return b
 
     def open_licences(self):
@@ -1022,12 +1052,14 @@ class App:
             parent=self.root, title="Choose a .zip or .rar file (for a split RAR: any part)",
             filetypes=[("Zip and RAR archives", "*.zip;*.rar"), ("All files", "*.*")])
         if path:
-            self.start(jobs_for_paths([path], "unzip", into=into))
+            mode = "unzip-keep" if self.keep_archive.get() else "unzip"
+            self.start(jobs_for_paths([path], mode, into=into))
 
     def pick_folder(self):
         path = filedialog.askdirectory(parent=self.root, title="Choose a folder to compress")
         if path:
-            self.start(jobs_for_paths([path], "zip", level=self.level_value()))
+            mode = "zip-keep" if self.keep_originals.get() else "zip"
+            self.start(jobs_for_paths([path], mode, level=self.level_value()))
 
     def resume_all(self):
         jobs = [dict(j, yes=True) for j in unfinished_jobs()]
@@ -1228,10 +1260,13 @@ class App:
         for job, result in self.run_done[:6]:
             name = os.path.basename(job["archive"])
             if job["kind"] == "unzip":
-                rows.append((name, f"Extracted into {result}"
-                             + ("" if job.get("keep") else ". The archive was used up.")))
+                rows.append((name, f"Extracted into {result}. "
+                             + ("The archive was kept." if job.get("keep")
+                                else "The archive was used up.")))
             elif job["kind"] == "zip":
-                rows.append((name, f"Created in {os.path.dirname(result)}"))
+                rows.append((name, f"Created in {os.path.dirname(result)}. "
+                             + ("The originals were kept." if job.get("keep")
+                                else "The originals were removed.")))
             else:
                 rows.append((name, "Back to a normal archive"))
         if len(self.run_done) > 6:
@@ -1330,7 +1365,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog=APP)
     p.add_argument("paths", nargs="*")
     g = p.add_mutually_exclusive_group()
-    for flag in ("--unzip", "--unzip-to", "--unzip-keep", "--zip"):
+    for flag in ("--unzip", "--unzip-to", "--unzip-keep", "--zip", "--zip-keep"):
         g.add_argument(flag, dest="mode", action="store_const", const=flag[2:])
     g.add_argument("--resume", action="store_true")
     g.add_argument("--install", action="store_true")

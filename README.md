@@ -26,6 +26,10 @@ not code-signed yet. Click **More info → Run anyway**.
 - In the window, click **Choose archive...** (Extract) or **Choose folder...**
   (Compress). ShrinkZip shows what it will do and how much space it needs, then
   starts when you click **Start**.
+- **Want to keep the archive, or the original files?** Tick **Keep the archive**
+  (next to *Choose archive...*) or **Keep the originals** (next to *Choose
+  folder...*). It then works like a normal zip program: nothing is removed, but it
+  needs the full disk space. Your choice is remembered.
 - When it's finished, a **"Unzipping complete" / "Zipping complete"** message
   appears and ShrinkZip closes. If something goes wrong, it stays open and says
   what happened.
@@ -40,7 +44,8 @@ not code-signed yet. Click **More info → Run anyway**.
   | a `.zip` or `.rar` file | **ShrinkZip: Extract here (saves space)** | extracts; the archive shrinks as files come out and is gone at the end |
   | a `.zip` or `.rar` file | **ShrinkZip: Extract to...** | the same, into a folder you choose |
   | a `.zip` or `.rar` file | **ShrinkZip: Extract here, keep the archive** | normal extract (needs the full space) |
-  | a folder | **ShrinkZip: Compress to .zip** | makes `Folder.zip`, deleting each original once it's safely inside |
+  | a folder | **ShrinkZip: Compress to .zip (saves space)** | makes `Folder.zip`, deleting each original once it's safely inside |
+  | a folder | **ShrinkZip: Compress to .zip, keep the originals** | normal compress (needs the full space) |
 
   For a RAR split into parts, right-click **any** part (all parts must be in the
   same folder). On Windows 11 these entries are under **Show more options**.
@@ -58,9 +63,11 @@ not code-signed yet. Click **More info → Run anyway**.
   already extracted stay where they are.
 - Selecting several archives at once is fine: they queue up in one window.
 
-> **Extracting uses up the archive.** When it's done, the .zip/.rar is gone and
-> only the extracted files remain; that's how it saves space. Try it on a copy
-> first. To keep the archive, use *Extract here, keep the archive*.
+> **By default, extracting uses up the archive.** When it's done, the .zip/.rar is
+> gone and only the extracted files remain; that's how it saves space. Compressing
+> likewise removes the originals. If you want to keep them, tick **Keep the
+> archive** / **Keep the originals**, or use the *keep* entries in the right-click
+> menu.
 
 ## How it works
 

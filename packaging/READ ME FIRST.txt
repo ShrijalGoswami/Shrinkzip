@@ -21,18 +21,22 @@ HOW TO START
 2. Double-click ShrinkZip.exe. Nothing else needs to be installed.
    Windows may show "Windows protected your PC" because the program isn't
    code-signed. Click "More info", then "Run anyway".
-3. Either use the buttons in the window, or click
-   "Install (add to right-click menu)". No admin rights are needed. After that:
+3. Either use the buttons in the window, or turn on
+   "Show ShrinkZip in the right-click menu" in Settings. No admin rights are
+   needed. After that:
      right-click a .zip / .rar  ->  "ShrinkZip: Extract here (saves space)"
-     right-click a folder       ->  "ShrinkZip: Compress to .zip"
+     right-click a folder       ->  "ShrinkZip: Compress to .zip (saves space)"
    On Windows 11 these are under "Show more options".
 
 
 IMPORTANT - PLEASE READ
-* Extracting USES UP the archive. When it finishes, the .zip/.rar is gone and
-  only the extracted files remain; that is how it saves space. Try it first on
-  a COPY of some archive. To keep the archive, use
-  "Extract here, keep the archive" (then the full space is needed).
+* By default, extracting USES UP the archive. When it finishes, the .zip/.rar
+  is gone and only the extracted files remain; that is how it saves space.
+  Compressing likewise removes the original files once they are in the zip.
+* Want to keep them? Tick "Keep the archive" or "Keep the originals" in the
+  window (remembered for next time), or use the right-click entries
+  "Extract here, keep the archive" / "Compress to .zip, keep the originals".
+  Then nothing is removed, but the full disk space is needed.
 * Before it starts, ShrinkZip shows how much space it needs and asks you to
   confirm. If the space isn't enough, it refuses and changes nothing.
 * Extract onto the SAME drive the archive is on, otherwise no space is saved.
