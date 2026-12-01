@@ -38,7 +38,7 @@ try:                    # optional: Deflate64 (Windows uses it for some big zips
 except ImportError:
     inflate64 = None
 
-VERSION = "1.0"
+VERSION = "1.1"
 
 READ_CHUNK = 1 << 20            # bytes read from disk per step
 OUT_CHUNK = 8 << 20             # max bytes a decompressor may produce per step
@@ -214,6 +214,8 @@ class Stopped(BaseException):
 
 
 class ConsoleUI:
+    confirm_keep = False        # True: also ask before a job that keeps the archive/originals
+
     def __init__(self):
         self.tty = bool(sys.stdout) and sys.stdout.isatty()
         self.progress_interval = 0.2 if self.tty else 10
@@ -1035,10 +1037,12 @@ def cmd_unzip(args):
                          f"archive's space is given back while it is written.")
         if info["peak"] > info["free"] and not args.force:
             raise Abort(space_problem(info, dest))
-        if not args.keep:
+        if args.keep:
+            lines.append("Mode    : the archive is kept (a normal extraction).")
+        else:
             lines.append("Mode    : the archive is CUT DOWN as files come out and deleted "
                          "at the end.")
-        if args.keep or args.yes:
+        if args.yes or (args.keep and not ui.confirm_keep):
             for line in lines:
                 say(line)
         elif not ui.confirm(lines, "Continue?"):
@@ -1467,10 +1471,12 @@ def cmd_zip(args):
             raise Abort(f"Not enough free space: needs up to {human(need)}, but only "
                         f"{human(free)} is free. Free some space, or use --force to try "
                         f"anyway (it stops safely if the disk fills up).")
-        if not args.keep:
+        if args.keep:
+            lines.append("Mode    : the original files are kept (a normal zip).")
+        else:
             lines.append("Mode    : each ORIGINAL FILE IS DELETED as soon as it is safely "
                          "in the zip.")
-        if args.keep or args.yes:
+        if args.yes or (args.keep and not ui.confirm_keep):
             for line in lines:
                 say(line)
         elif not ui.confirm(lines, "Continue?"):

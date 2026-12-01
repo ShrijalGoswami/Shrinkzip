@@ -2,17 +2,20 @@
 ShrinkZip - the desktop app around shrinkzip.py.
 
 Open it with a double-click, or (after "Install") right-click in Explorer:
-    a .zip/.rar  ->  ShrinkZip: Extract here / Extract to... / Extract here, keep the archive
+    a .zip/.rar  ->  ShrinkZip: Extract here / Extract to... /
+                     Extract here and delete the archive (saves space)
     a folder     ->  ShrinkZip: Compress to .zip / Compress to .zip, keep the originals
 
-In the window, "Keep the archive" / "Keep the originals" do the same (remembered).
+Extracting keeps the archive unless "Save space" is switched on (in the window, remembered)
+or the "delete the archive" entry is used. In the window, "Keep the originals" does the
+same for compressing.
 
 Unfinished jobs continue by themselves the next time Windows starts.
 
 Command line (what the right-click menu runs):
     ShrinkZip.exe [PATH ...]            .zip -> extract here, folder -> compress
     ShrinkZip.exe --unzip-to PATH       ask where to extract
-    ShrinkZip.exe --unzip-keep PATH     extract, keep the archive
+    ShrinkZip.exe --unzip-save PATH     extract, using up the archive (saves space)
     ShrinkZip.exe --zip-keep PATH       compress, keep the originals
     ShrinkZip.exe --resume              continue unfinished jobs (used at Windows start)
     ShrinkZip.exe --install | --uninstall
@@ -63,16 +66,21 @@ ZIP_SHELL = r"Software\Classes\SystemFileAssociations\.zip\shell"
 RAR_SHELL = r"Software\Classes\SystemFileAssociations\.rar\shell"
 DIR_SHELL = r"Software\Classes\Directory\shell"
 MENU = [  # (shell key, verb, label, flag)
-    (ZIP_SHELL, "ShrinkZip.1here", "ShrinkZip: Extract here (saves space)", "--unzip"),
+    (ZIP_SHELL, "ShrinkZip.1here", "ShrinkZip: Extract here", "--unzip"),
     (ZIP_SHELL, "ShrinkZip.2to", "ShrinkZip: Extract to...", "--unzip-to"),
-    (ZIP_SHELL, "ShrinkZip.3keep", "ShrinkZip: Extract here, keep the zip", "--unzip-keep"),
-    (RAR_SHELL, "ShrinkZip.1here", "ShrinkZip: Extract here (saves space)", "--unzip"),
+    (ZIP_SHELL, "ShrinkZip.3save", "ShrinkZip: Extract here and delete the zip (saves space)",
+     "--unzip-save"),
+    (RAR_SHELL, "ShrinkZip.1here", "ShrinkZip: Extract here", "--unzip"),
     (RAR_SHELL, "ShrinkZip.2to", "ShrinkZip: Extract to...", "--unzip-to"),
-    (RAR_SHELL, "ShrinkZip.3keep", "ShrinkZip: Extract here, keep the archive", "--unzip-keep"),
+    (RAR_SHELL, "ShrinkZip.3save", "ShrinkZip: Extract here and delete the archive (saves space)",
+     "--unzip-save"),
     (DIR_SHELL, "ShrinkZip.zip", "ShrinkZip: Compress to .zip (saves space)", "--zip"),
     (DIR_SHELL, "ShrinkZip.zipkeep", "ShrinkZip: Compress to .zip, keep the originals",
      "--zip-keep"),
 ]
+RETIRED_MENU = [(ZIP_SHELL, "ShrinkZip.3keep"), (RAR_SHELL, "ShrinkZip.3keep")]  # older versions
+
+LEVELS = {6: "Normal compression", 0: "No compression (fastest, for videos/photos)"}
 
 TEST_AUTO = os.environ.get("SHRINKZIP_TEST_AUTO") == "1"     # tests: say yes, close when idle
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
@@ -103,7 +111,7 @@ def write_json(path, obj):
 
 def settings():
     s = {"auto_resume": True, "extract_mode": "beside", "extract_folder": "",
-         "extract_keep": False, "compress_keep": False}
+         "extract_save_space": False, "compress_keep": False}
     s.update(read_json(SETTINGS_FILE, {}))
     return s
 
@@ -253,6 +261,8 @@ def install():
         icon = target
     else:
         icon = ""
+    for shell, verb in RETIRED_MENU:
+        reg_delete_tree(f"{shell}\\{verb}")
     for shell, verb, label, flag in MENU:
         reg_set(f"{shell}\\{verb}", {"MUIVerb": label, "Icon": icon})
         reg_set(f"{shell}\\{verb}\\command", {"": command_line(flag, '"%1"')})
@@ -284,7 +294,7 @@ def uninstall():
     Returns True if the installed copy is deleted only after this app exits."""
     if winreg is None:
         return False
-    for shell, verb, _, _ in MENU:
+    for shell, verb in [m[:2] for m in MENU] + RETIRED_MENU:
         reg_delete_tree(f"{shell}\\{verb}")
     reg_delete_tree(UNINSTALL_KEY)
     reg_delete_value(RUN_KEY, APP)
@@ -372,8 +382,9 @@ def jobs_for_paths(paths, mode="auto", into=None, level=6):
         elif mode == "auto" and os.path.exists(p + core.ZIP_JOURNAL_SUFFIX):
             jobs.append({"kind": "zip", "archive": p, "sources": []})
         else:                                   # .zip or .rar (any part of a split RAR)
+            # the archive is kept, unless asked to use it up to save space
             jobs.append({"kind": "unzip", "archive": shrinkrar.canonical(p), "into": into,
-                         "keep": mode == "unzip-keep"})
+                         "keep": mode != "unzip-save"})
     return jobs
 
 
@@ -427,6 +438,27 @@ def windows_dark():
             return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
     except Exception:
         return False
+
+
+def work_area(win):
+    """(top, bottom) of the window's monitor, without the taskbar."""
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class MonitorInfo(ctypes.Structure):
+                _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                            ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+            u32 = ctypes.windll.user32
+            u32.MonitorFromWindow.restype = wintypes.HANDLE
+            mon = u32.MonitorFromWindow(wintypes.HWND(u32.GetParent(win.winfo_id())), 2)
+            info = MonitorInfo(ctypes.sizeof(MonitorInfo))
+            if mon and u32.GetMonitorInfoW(wintypes.HANDLE(mon), ctypes.byref(info)):
+                return info.rcWork.top, info.rcWork.bottom   # 2 = the nearest monitor
+        except Exception:
+            pass
+    return 0, win.winfo_screenheight()
 
 
 def dark_title_bar(win, dark):
@@ -510,6 +542,25 @@ def card(parent, theme, **pack):
     return outer, inner
 
 
+def detail_rows(parent, theme, rows, warnings, width, compact=False):
+    """'Label  value' rows, then each warning in a yellow box, packed into `parent`.
+    Compact (in the main window, where height is scarce) packs them tighter."""
+    if rows:
+        grid = ttk.Frame(parent, style="Panel.TFrame")
+        grid.pack(fill="x", pady=(8 if compact else 14, 0))
+        for r, (label, value) in enumerate(rows):
+            ttk.Label(grid, text=label, style="PanelMuted.TLabel").grid(
+                row=r, column=0, sticky="nw", padx=(0, 14), pady=1 if compact else 3)
+            ttk.Label(grid, text=value, style="Panel.TLabel", wraplength=width - 120,
+                      justify="left").grid(row=r, column=1, sticky="w", pady=1 if compact else 3)
+    for w in warnings:
+        box = tk.Frame(parent, background=theme.warn_bg)
+        box.pack(fill="x", pady=(8 if compact else 12, 0))
+        tk.Label(box, text=w, background=theme.warn_bg, foreground=theme.text,
+                 font=theme.f_small, wraplength=width - 20, justify="left", padx=12,
+                 pady=10).pack(anchor="w")
+
+
 class Dialog:
     """A themed, modal message box: icon, title, text or rows, buttons."""
     ICONS = {"success": ("\u2713", "success"), "error": ("\u2715", "error"),
@@ -543,19 +594,7 @@ class Dialog:
         if message:
             ttk.Label(body, text=friendly(message), style="Panel.TLabel", wraplength=width - 50,
                       justify="left").pack(anchor="w", pady=(14, 0))
-        if rows:
-            grid = ttk.Frame(body, style="Panel.TFrame")
-            grid.pack(fill="x", pady=(14, 0))
-            for r, (label, value) in enumerate(rows):
-                ttk.Label(grid, text=label, style="PanelMuted.TLabel").grid(
-                    row=r, column=0, sticky="nw", padx=(0, 14), pady=3)
-                ttk.Label(grid, text=value, style="Panel.TLabel", wraplength=width - 170,
-                          justify="left").grid(row=r, column=1, sticky="w", pady=3)
-        for w in warnings:
-            box = tk.Frame(body, background=th.warn_bg)
-            box.pack(fill="x", pady=(12, 0))
-            tk.Label(box, text=w, background=th.warn_bg, foreground=th.text, font=th.f_small,
-                     wraplength=width - 70, justify="left", padx=12, pady=10).pack(anchor="w")
+        detail_rows(body, th, rows, warnings, width - 50)
         foot = tk.Frame(top, background=th.bg)
         foot.pack(fill="x")
         bar = ttk.Frame(foot, padding=(24, 14))
@@ -639,9 +678,19 @@ def split_rows(lines):
     return rows, warnings
 
 
+class Replan(BaseException):
+    """An option was changed while a job waited for Start: run `job` instead.
+    Raised before the engine has written anything, so nothing needs undoing."""
+
+    def __init__(self, job):
+        super().__init__(job)
+        self.job = job
+
+
 class GuiUI:
     """Connects the shrinkzip engine (running in a worker thread) to the window."""
     progress_interval = 0.15
+    confirm_keep = True          # the window shows every new job and waits for Start
 
     def __init__(self, app):
         self.app = app
@@ -650,6 +699,7 @@ class GuiUI:
         self.app.q.put(("log", text))
 
     def confirm(self, lines, question):
+        """Show the plan in the window and wait for Start or Cancel."""
         for line in lines:
             self.message(line)
         if TEST_AUTO and not TEST_DIALOGS:
@@ -657,6 +707,8 @@ class GuiUI:
         box, ev = {}, threading.Event()
         self.app.q.put(("confirm", lines, question, box, ev))
         ev.wait()
+        if "replan" in box:
+            raise Replan(box["replan"])
         return box.get("ok", False)
 
     def progress(self, p):
@@ -688,7 +740,9 @@ class App:
         self.errors = 0
         self.result = None
         self.unfinished = []
-        self.launched_with_jobs = bool(jobs) or resume
+        self.current_job = None
+        self.review = None             # the job waiting for Start: {"job", "box", "ev"}
+        self.replanning = False        # an option changed; its new plan is on the way
         self.reset_run()
         core.ui = GuiUI(self)
         self.theme = Theme(root)
@@ -747,16 +801,16 @@ class App:
         acts.columnconfigure(0, weight=1, uniform="a")
         acts.columnconfigure(1, weight=1, uniform="a")
         s0 = settings()
-        self.keep_archive = tk.BooleanVar(value=s0["extract_keep"])
+        self.save_space = tk.BooleanVar(value=s0["extract_save_space"])
         self.keep_originals = tk.BooleanVar(value=s0["compress_keep"])
         self.btn_unzip = self.action(
             acts, 0, "Extract",
-            ("A .zip or .rar file (also split into parts). The archive shrinks while your "
-             "files come out.",
-             "A .zip or .rar file (also split into parts). The archive is kept, so this "
-             "needs the full space."),
-            "Choose archive...", self.pick_zip, self.keep_archive, "Keep the archive",
-            "extract_keep", accent=True)
+            ("A .zip or .rar file. The archive is kept. Low on disk space, or don't need "
+             "the archive afterwards? Turn on Save space.",
+             "A .zip or .rar file. Save space is on: the archive shrinks while your files "
+             "come out and is deleted at the end."),
+            "Choose archive...", self.pick_zip, self.save_space, "Save space",
+            "extract_save_space", accent=True, switch=True)
         self.btn_zip = self.action(
             acts, 1, "Compress",
             ("A folder into a .zip. Each original is removed once it's safely inside.",
@@ -785,6 +839,7 @@ class App:
         self.current = tk.StringVar(value="")
         ttk.Label(self.running_area, textvariable=self.current,
                   style="PanelMuted.TLabel").pack(anchor="w")
+        self.review_area = ttk.Frame(box, style="Panel.TFrame")   # filled by show_review()
         self.jobs_area = ttk.Frame(box, style="Panel.TFrame")
         self.tree = ttk.Treeview(self.jobs_area, columns=("what", "where"), show="headings",
                                  height=2, selectmode="browse")
@@ -803,6 +858,9 @@ class App:
                                      command=self.resume_all)
         self.btn_restore = ttk.Button(btns, text="Stop and restore the archive...",
                                       command=self.restore_selected)
+        self.btn_start = ttk.Button(btns, text="Start", style="Accent.TButton", width=10,
+                                    command=self.review_start)
+        self.btn_cancel = ttk.Button(btns, text="Cancel", width=10, command=self.review_cancel)
 
         # settings
         ttk.Label(outer, text="Settings", style="Section.TLabel").pack(anchor="w", pady=(14, 5))
@@ -813,29 +871,31 @@ class App:
             row=0, column=0, sticky="nw", padx=(0, 18))
         self.dest_mode = tk.StringVar(value=s["extract_mode"])
         ttk.Radiobutton(opts, text="Same folder as the archive", variable=self.dest_mode,
-                        value="beside", command=self.save_dest, style="Panel.TRadiobutton"
+                        value="beside", command=self.dest_changed, style="Panel.TRadiobutton"
                         ).grid(row=0, column=1, columnspan=2, sticky="w")
         row = ttk.Frame(opts, style="Panel.TFrame")
         row.grid(row=1, column=1, columnspan=2, sticky="ew", pady=(6, 0))
         ttk.Radiobutton(row, text="This folder:", variable=self.dest_mode, value="folder",
-                        command=self.save_dest, style="Panel.TRadiobutton").pack(side="left")
+                        command=self.dest_changed, style="Panel.TRadiobutton").pack(side="left")
         self.dest_folder = tk.StringVar(value=s["extract_folder"])
         self.dest_entry = ttk.Entry(row, textvariable=self.dest_folder)
         self.dest_entry.pack(side="left", fill="x", expand=True, padx=(8, 8))
         self.dest_entry.bind("<FocusIn>", lambda e: self.dest_mode.set("folder"))
-        self.dest_entry.bind("<FocusOut>", lambda e: self.save_dest())
-        ttk.Button(row, text="Browse...", command=self.browse_dest).pack(side="left")
+        self.dest_entry.bind("<FocusOut>", lambda e: self.dest_changed())
+        self.dest_entry.bind("<Return>", lambda e: self.dest_changed())
+        ttk.Button(row, text="Browse...",
+                   command=lambda: (self.browse_dest(), self.options_changed())).pack(side="left")
         ttk.Label(opts, text="Tip: a folder on the same drive as the archive saves the most "
                              "space.", style="PanelMuted.TLabel").grid(
             row=2, column=1, columnspan=2, sticky="w", pady=(4, 0))
         ttk.Separator(opts).grid(row=3, column=0, columnspan=3, sticky="ew", pady=9)
         ttk.Label(opts, text="Compression", style="PanelStrong.TLabel").grid(
             row=4, column=0, sticky="w", padx=(0, 18))
-        self.level = tk.StringVar(value="Normal compression")
-        ttk.Combobox(opts, textvariable=self.level, state="readonly", width=42,
-                     values=("Normal compression",
-                             "No compression (fastest, for videos/photos)")
-                     ).grid(row=4, column=1, columnspan=2, sticky="w")
+        self.level = tk.StringVar(value=LEVELS[6])
+        levels = ttk.Combobox(opts, textvariable=self.level, state="readonly", width=42,
+                              values=(LEVELS[6], LEVELS[0]))
+        levels.grid(row=4, column=1, columnspan=2, sticky="w")
+        levels.bind("<<ComboboxSelected>>", lambda e: self.options_changed())
         ttk.Separator(opts).grid(row=5, column=0, columnspan=3, sticky="ew", pady=9)
         self.auto = tk.BooleanVar(value=settings()["auto_resume"])
         ttk.Checkbutton(opts, text="Continue unfinished jobs automatically when Windows starts",
@@ -880,10 +940,10 @@ class App:
         r.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(0, (sh - h) // 2 - 40)}")
         dark_title_bar(r, th.dark)
 
-    def action(self, parent, col, title, texts, button, command, keep_var, keep_label,
-               setting, accent=False):
-        """An action card: title, a description that follows the 'keep' checkbox,
-        the button and the checkbox (remembered between runs)."""
+    def action(self, parent, col, title, texts, button, command, var, label, setting,
+               accent=False, switch=False):
+        """An action card: title, a description that follows the option, the button and
+        the option (a checkbox or a switch, remembered between runs)."""
         outer = tk.Frame(parent, background=self.theme.border)
         outer.grid(row=0, column=col, sticky="nsew", padx=(0, 8) if col == 0 else (8, 0))
         inner = ttk.Frame(outer, style="Panel.TFrame", padding=(18, 14))
@@ -892,8 +952,9 @@ class App:
         desc = tk.StringVar()
 
         def changed(*_):
-            desc.set(texts[1] if keep_var.get() else texts[0])
+            desc.set(texts[1] if var.get() else texts[0])
         changed()
+        var.trace_add("write", changed)               # also when a job sets it (sync_options)
         ttk.Label(inner, textvariable=desc, style="PanelMuted.TLabel", wraplength=300,
                   justify="left").pack(anchor="w", pady=(4, 14), fill="x")
         row = ttk.Frame(inner, style="Panel.TFrame")
@@ -901,9 +962,11 @@ class App:
         b = ttk.Button(row, text=button, command=command,
                        style="Accent.TButton" if accent else "TButton")
         b.pack(side="left")
-        ttk.Checkbutton(row, text=keep_label, variable=keep_var, style="Panel.TCheckbutton",
-                        command=lambda: (changed(), save_setting(setting, bool(keep_var.get())))
-                        ).pack(side="left", padx=(14, 0))
+        ttk.Checkbutton(
+            row, text=label, variable=var,
+            style="Panel.Switch.TCheckbutton" if switch and sv_ttk else "Panel.TCheckbutton",
+            command=lambda: (save_setting(setting, bool(var.get())), self.options_changed())
+        ).pack(side="left", padx=(14, 0))
         return b
 
     def open_licences(self):
@@ -922,8 +985,7 @@ class App:
         else:
             self.logf.pack(fill="both", expand=True, pady=(8, 0))
             self.details_btn.configure(text="Hide details \u25b4")
-        self.root.update_idletasks()
-        self.root.geometry(f"{self.root.winfo_width()}x{self.root.winfo_reqheight()}")
+        self.fit_height()
 
     # ---- state ----
     def busy(self):
@@ -943,8 +1005,10 @@ class App:
     def update_buttons(self):
         b = self.busy()
         idle = "disabled" if b else "normal"
-        self.btn_unzip.configure(state=idle)
-        self.btn_zip.configure(state=idle)
+        # while a job waits for Start, choosing another archive or folder replaces it
+        pick = "normal" if self.review or not b else "disabled"
+        self.btn_unzip.configure(state=pick)
+        self.btn_zip.configure(state=pick)
         self.menu_switch.configure(state=idle if winreg is not None else "disabled")
         self.btn_pause.configure(state="normal" if b and not self.stop_flag.is_set()
                                  and not self.critical else "disabled")
@@ -953,15 +1017,23 @@ class App:
         self.btn_restore.configure(state="normal" if sel and sel["kind"] == "unzip" and not b
                                    else "disabled")
         self.btn_open.configure(state="normal" if self.result else "disabled")
+        for w in (self.btn_start, self.btn_cancel):
+            w.configure(state="normal" if self.review else "disabled")
         self.arrange(b)
 
     def arrange(self, busy):
-        """The progress card shows the running job, or (when idle) unfinished jobs."""
+        """The progress card shows the job waiting for Start, the running job, or
+        (when idle) unfinished jobs."""
         show_jobs = bool(self.unfinished) and not busy
-        for w in (self.btn_open, self.btn_pause, self.btn_resume, self.btn_restore):
+        for w in (self.btn_open, self.btn_pause, self.btn_resume, self.btn_restore,
+                  self.btn_start, self.btn_cancel, self.review_area, self.running_area,
+                  self.jobs_area):
             w.pack_forget()
-        if show_jobs:
-            self.running_area.pack_forget()
+        if self.review or self.replanning:
+            self.review_area.pack(fill="x", before=self.btn_open.master)
+            self.btn_start.pack(side="right")
+            self.btn_cancel.pack(side="right", padx=(0, 8))
+        elif show_jobs:
             self.jobs_area.pack(fill="x", before=self.btn_open.master)
             self.btn_resume.pack(side="left")
             self.btn_restore.pack(side="left", padx=(8, 0))
@@ -973,13 +1045,24 @@ class App:
                 self.detail.set("They continue exactly where they stopped.")
                 self.pct.set("")
         else:
-            self.jobs_area.pack_forget()
             self.running_area.pack(fill="x", before=self.btn_open.master)
             self.btn_open.pack(side="right")
             self.btn_pause.pack(side="right", padx=(0, 8))
         if self.root.winfo_ismapped():
-            self.root.update_idletasks()
-            self.root.geometry(f"{self.root.winfo_width()}x{self.root.winfo_reqheight()}")
+            self.fit_height()
+
+    def fit_height(self):
+        """Make the window as tall as its content. If that runs it off the bottom of the
+        screen (behind the taskbar), move it up."""
+        r = self.root
+        r.update_idletasks()
+        h = r.winfo_reqheight()
+        x, y = (int(v) for v in r.geometry().split("+")[1:3])   # the frame's corner
+        title = max(0, r.winfo_rooty() - y)
+        top, bottom = work_area(r)
+        if y + title + h > bottom:
+            y = max(top, bottom - title - h)
+        r.geometry(f"{r.winfo_width()}x{h}+{x}+{y}")
 
     def selected_job(self):
         sel = self.tree.selection()
@@ -1011,7 +1094,7 @@ class App:
 
     # ---- actions ----
     def level_value(self):
-        return 0 if self.level.get().startswith("No") else 6
+        return 0 if self.level.get() == LEVELS[0] else 6
 
     def save_dest(self):
         save_setting("extract_mode", self.dest_mode.get())
@@ -1052,14 +1135,119 @@ class App:
             parent=self.root, title="Choose a .zip or .rar file (for a split RAR: any part)",
             filetypes=[("Zip and RAR archives", "*.zip;*.rar"), ("All files", "*.*")])
         if path:
-            mode = "unzip-keep" if self.keep_archive.get() else "unzip"
-            self.start(jobs_for_paths([path], mode, into=into))
+            mode = "unzip-save" if self.save_space.get() else "unzip"
+            self.load(jobs_for_paths([path], mode, into=into)[0])
 
     def pick_folder(self):
         path = filedialog.askdirectory(parent=self.root, title="Choose a folder to compress")
         if path:
             mode = "zip-keep" if self.keep_originals.get() else "zip"
-            self.start(jobs_for_paths([path], mode, level=self.level_value()))
+            self.load(jobs_for_paths([path], mode, level=self.level_value())[0])
+
+    def load(self, job):
+        """A job chosen in the window. One already waiting for Start is replaced by it."""
+        if self.review:
+            self.answer(replan=job)
+        else:
+            self.start([job])
+
+    # ---- the job waiting for Start ----
+    #  The engine plans a job, then asks before it changes anything. The plan is shown
+    #  in the progress card, and the rest of the window stays usable: changing an option
+    #  plans the job again with it, and nothing happens until Start.
+
+    def show_review(self, lines, question, box, ev):
+        job = self.current_job
+        self.review = {"job": job, "box": box, "ev": ev}
+        for w in self.review_area.winfo_children():
+            w.destroy()
+        rows, warnings = split_rows(lines)
+        width = max(500, self.review_area.master.winfo_width())     # the card's inside
+        detail_rows(self.review_area, self.theme, rows, warnings, width, compact=True)
+        paint_panel_labels(self.review_area, self.theme)
+        if question == "Continue?":
+            name = shorten(os.path.basename(job["archive"]), 50)
+            self.job_title.set(("Ready to zip into " if job["kind"] == "zip"
+                                else "Ready to extract ") + name)
+            self.detail.set("Check the details below and change any option if you like, "
+                            "then press Start.")
+            self.btn_start.configure(text="Start")
+        else:                                    # e.g. files with the same names exist
+            self.job_title.set(question)
+            self.detail.set("Or choose another folder under Settings.")
+            self.btn_start.configure(text="Yes")
+        self.pct.set("")
+        self.sync_options(job)
+        self.update_buttons()
+        if TEST_DIALOGS:                         # tests: screenshot, then press Start
+            self.root.after(1200, lambda: (self.grab(self.root, "review"),
+                                           self.review_start()))
+
+    def sync_options(self, job):
+        """Show the job's own options (a right-click entry chooses them itself)."""
+        if job["kind"] == "unzip":
+            self.save_space.set(not job.get("keep", True))
+            if job.get("into"):
+                self.dest_folder.set(job["into"])
+            self.dest_mode.set("folder" if job.get("into") else "beside")
+        elif job["kind"] == "zip":
+            self.keep_originals.set(bool(job.get("keep")))
+            self.level.set(LEVELS[0] if job.get("level", 6) == 0 else LEVELS[6])
+
+    def answer(self, **reply):
+        """Reply to the engine: ok=True/False, or replan=job to plan that job instead."""
+        r, self.review = self.review, None
+        if r is None:
+            return
+        if reply.get("ok"):
+            self.job_title.set(describe(r["job"]))
+            self.pct.set("0%")
+            self.detail.set("Preparing...")
+        elif "replan" in reply:
+            self.replanning = True               # keep the card as it is until then
+            self.detail.set("Checking again with the new options...")
+        r["box"].update(reply)
+        r["ev"].set()
+        self.update_buttons()
+
+    def options_changed(self):
+        """An option changed. If a job waits for Start, plan it again with the new
+        option. Returns True if it did."""
+        if not self.review:
+            return False
+        job = self.review["job"]
+        if job["kind"] == "unzip":
+            into = None
+            if self.dest_mode.get() == "folder":
+                into = self.dest_folder.get().strip().strip('"')
+                if not os.path.isabs(into):
+                    return False                 # not usable (yet); Start asks for one
+                into = os.path.normpath(into)
+            new = dict(job, keep=not self.save_space.get(), into=into)
+        elif job["kind"] == "zip":
+            new = dict(job, keep=bool(self.keep_originals.get()), level=self.level_value())
+        else:
+            return False
+        if new == job:
+            return False
+        self.write_log("Options changed, planning again...")
+        self.answer(replan=new)
+        return True
+
+    def dest_changed(self):
+        self.save_dest()
+        self.options_changed()
+
+    def review_start(self):
+        if not self.review:
+            return
+        if self.review["job"]["kind"] == "unzip" and self.chosen_into() is False:
+            return                               # "This folder" has no usable folder yet
+        if not self.options_changed():           # if it changed, the new plan shows first
+            self.answer(ok=True)
+
+    def review_cancel(self):
+        self.answer(ok=False)
 
     def resume_all(self):
         jobs = [dict(j, yes=True) for j in unfinished_jobs()]
@@ -1125,12 +1313,14 @@ class App:
         self.update_buttons()
 
     def work(self, jobs):
-        for job in jobs:
-            if self.stop_flag.is_set():
-                break
+        jobs = list(jobs)
+        while jobs and not self.stop_flag.is_set():
+            job = jobs.pop(0)
             self.q.put(("start", job))
             try:
                 self.q.put(("done", job, run_job(job)))
+            except Replan as again:              # changed before Start: plan it again
+                jobs.insert(0, again.job)
             except core.Stopped:
                 self.q.put(("paused", job))
                 break
@@ -1164,6 +1354,10 @@ class App:
 
     def handle(self, msg):
         kind = msg[0]
+        if self.replanning and kind not in ("log", "start", "confirm"):
+            self.replanning = False              # it went another way (error, resumed job)
+            self.job_title.set(describe(self.current_job))
+            self.update_buttons()
         if kind == "log":
             self.write_log(msg[1])
         elif kind == "progress":
@@ -1183,23 +1377,22 @@ class App:
             self.update_buttons()
         elif kind == "confirm":
             _, lines, question, box, ev = msg
-            rows, warnings = split_rows(lines)
-            danger = any("DELETED" in line or "CUT DOWN" in line for line in lines)
-            box["ok"] = Dialog(self, "warning" if (warnings or danger) else "question",
-                               "Ready to start?" if question == "Continue?" else question,
-                               rows=rows, warnings=warnings, width=600,
-                               buttons=(("Cancel", False),
-                                        ("Start" if question == "Continue?" else "Yes", True))
-                               ).value is True
-            ev.set()
+            self.replanning = False
+            if self.closing:                     # the window is closing: don't start it
+                box["ok"] = False
+                ev.set()
+            else:
+                self.show_review(lines, question, box, ev)
         elif kind == "start":
+            self.current_job = msg[1]
             self.result = None
-            self.job_title.set(describe(msg[1]))
             self.bar["value"] = 0
-            self.pct.set("0%")
-            self.detail.set("Preparing...")
             self.current.set("")
-            self.update_buttons()
+            if not self.replanning:              # else the card waits for the new plan
+                self.job_title.set(describe(msg[1]))
+                self.pct.set("0%")
+                self.detail.set("Preparing...")
+                self.update_buttons()
         elif kind == "done":
             job, result = msg[1], msg[2]
             if result is None:
@@ -1247,8 +1440,6 @@ class App:
                     self.close_now()             # and stays in the window
             elif self.run_done:
                 self.finished()
-            elif self.run_cancelled and self.launched_with_jobs:
-                self.close_now()
 
     def finished(self):
         """Everything worked: say so, then close."""
@@ -1282,6 +1473,11 @@ class App:
     def on_close(self):
         if not self.busy():
             self.close_now()
+            return
+        if self.review or self.replanning:       # nothing has started yet: just cancel it
+            self.closing = True
+            self.stop_flag.set()
+            self.answer(ok=False)
             return
         if self.critical and not TEST_AUTO:
             Dialog(self, "warning", "Please wait a moment",
@@ -1365,7 +1561,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog=APP)
     p.add_argument("paths", nargs="*")
     g = p.add_mutually_exclusive_group()
-    for flag in ("--unzip", "--unzip-to", "--unzip-keep", "--zip", "--zip-keep"):
+    for flag in ("--unzip", "--unzip-to", "--unzip-save", "--unzip-keep", "--zip", "--zip-keep"):
         g.add_argument(flag, dest="mode", action="store_const", const=flag[2:])
     g.add_argument("--resume", action="store_true")
     g.add_argument("--install", action="store_true")

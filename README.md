@@ -6,8 +6,9 @@ the disk space**. ShrinkZip **picks up where it left off** if anything stops it
 (closing the window, a crash, a power cut).
 
 A normal unzip of a 100 GB game needs room for the archive **and** the extracted
-files. ShrinkZip hands the archive's space back *while* it extracts, so the game
-fits on a drive that couldn't hold both.
+files. Turn on **Save space** and ShrinkZip hands the archive's space back *while*
+it extracts, so the game fits on a drive that couldn't hold both. (Leave it off and
+it extracts normally, keeping the archive.)
 
 ![ShrinkZip extracting a 1.5 GB zip: 67% done, and only 512 MB of the zip is left](docs/running-light.png)
 
@@ -15,18 +16,18 @@ fits on a drive that couldn't hold both.
 
 <table>
   <tr>
-    <td align="center"><b>Ready</b>: tick <i>Keep the archive</i> / <i>Keep the originals</i> if you want to keep them</td>
+    <td align="center"><b>Ready</b>: turn on <i>Save space</i> to use up the archive while extracting</td>
     <td align="center"><b>Dark mode</b> follows your Windows setting</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshot-light.png" alt="ShrinkZip window, ready, with the Keep options" width="420"></td>
+    <td><img src="docs/screenshot-light.png" alt="ShrinkZip window, ready, with the Save space switch" width="420"></td>
     <td><img src="docs/running-dark.png" alt="ShrinkZip extracting, dark mode" width="420"></td>
   </tr>
 </table>
 
 ## Download
 
-Get **`ShrinkZip-1.0.zip`** from the
+Get **`ShrinkZip-1.1.zip`** from the
 [Releases page](https://github.com/ShrijalGoswami/Shrinkzip/releases), extract it
 anywhere, and run `ShrinkZip.exe`. You don't need to install Python or anything
 else (Windows 10/11, 64-bit).
@@ -37,12 +38,17 @@ not code-signed yet. Click **More info → Run anyway**.
 ## Using it
 
 - In the window, click **Choose archive...** (Extract) or **Choose folder...**
-  (Compress). ShrinkZip shows what it will do and how much space it needs, then
-  starts when you click **Start**.
-- **Want to keep the archive, or the original files?** Tick **Keep the archive**
-  (next to *Choose archive...*) or **Keep the originals** (next to *Choose
-  folder...*). It then works like a normal zip program: nothing is removed, but it
-  needs the full disk space. Your choice is remembered.
+  (Compress). ShrinkZip shows what it will do and how much space it needs, right
+  in the window, then starts when you click **Start**. Until then you can still
+  change any option (Save space, where to extract, ...) or choose another
+  archive, and the details update.
+- **Extracting keeps the archive**, like any unzip program. **Low on disk space, or
+  don't need the archive afterwards?** Turn on **Save space** (next to *Choose
+  archive...*): the archive then shrinks while your files come out and is deleted
+  at the end, so you don't need room for both. Your choice is remembered.
+- **Compressing** removes each original once it's safely in the zip, unless you
+  tick **Keep the originals** (next to *Choose folder...*). Then nothing is
+  removed, but it needs the full disk space. Your choice is remembered.
 - When it's finished, a **"Unzipping complete" / "Zipping complete"** message
   appears and ShrinkZip closes. If something goes wrong, it stays open and says
   what happened.
@@ -54,11 +60,14 @@ not code-signed yet. Click **More info → Run anyway**.
 
   | right-click on | entry | what it does |
   |---|---|---|
-  | a `.zip` or `.rar` file | **ShrinkZip: Extract here (saves space)** | extracts; the archive shrinks as files come out and is gone at the end |
+  | a `.zip` or `.rar` file | **ShrinkZip: Extract here** | normal extract; the archive is kept |
   | a `.zip` or `.rar` file | **ShrinkZip: Extract to...** | the same, into a folder you choose |
-  | a `.zip` or `.rar` file | **ShrinkZip: Extract here, keep the archive** | normal extract (needs the full space) |
+  | a `.zip` or `.rar` file | **ShrinkZip: Extract here and delete the zip/archive (saves space)** | the archive shrinks as files come out and is gone at the end |
   | a folder | **ShrinkZip: Compress to .zip (saves space)** | makes `Folder.zip`, deleting each original once it's safely inside |
   | a folder | **ShrinkZip: Compress to .zip, keep the originals** | normal compress (needs the full space) |
+
+  Each entry opens the ShrinkZip window with that archive or folder ready and its
+  options filled in. Check them, then click **Start**.
 
   For a RAR split into parts, right-click **any** part (all parts must be in the
   same folder). On Windows 11 these entries are under **Show more options**.
@@ -76,11 +85,11 @@ not code-signed yet. Click **More info → Run anyway**.
   already extracted stay where they are.
 - Selecting several archives at once is fine: they queue up in one window.
 
-> **By default, extracting uses up the archive.** When it's done, the .zip/.rar is
-> gone and only the extracted files remain; that's how it saves space. Compressing
-> likewise removes the originals. If you want to keep them, tick **Keep the
-> archive** / **Keep the originals**, or use the *keep* entries in the right-click
-> menu.
+> **With Save space on, extracting uses up the archive.** When it's done, the
+> .zip/.rar is gone and only the extracted files remain; that's how it saves space.
+> Leave Save space off (the default) to keep the archive. **Compressing removes the
+> originals by default**; tick **Keep the originals**, or use the *keep the
+> originals* entry in the right-click menu, to keep them.
 
 ## How it works
 

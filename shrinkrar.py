@@ -1275,11 +1275,13 @@ def cmd_unrar(args):
                     "huge file in one go; run without -y to confirm that, or add "
                     "--accept-risk.")
         raise Abort(msg)
-    if not args.keep:
+    if args.keep:
+        lines.append("Mode    : the archive is kept (a normal extraction).")
+    else:
         lines.append("Mode    : the archive is CUT DOWN as files come out "
                      + ("(parts are deleted) " if info["parts"] > 1 else "")
                      + "and deleted at the end.")
-    if args.keep or args.yes:
+    if args.yes or (args.keep and not core.ui.confirm_keep):
         for line in lines:
             say(line)
     elif not core.ui.confirm(lines, "Continue?"):

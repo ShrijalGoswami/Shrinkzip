@@ -24,21 +24,25 @@ HOW TO START
 3. Either use the buttons in the window, or turn on
    "Show ShrinkZip in the right-click menu" in Settings. No admin rights are
    needed. After that:
-     right-click a .zip / .rar  ->  "ShrinkZip: Extract here (saves space)"
+     right-click a .zip / .rar  ->  "ShrinkZip: Extract here"
+                                    "ShrinkZip: Extract here and delete the zip (saves space)"
      right-click a folder       ->  "ShrinkZip: Compress to .zip (saves space)"
    On Windows 11 these are under "Show more options".
 
 
 IMPORTANT - PLEASE READ
-* By default, extracting USES UP the archive. When it finishes, the .zip/.rar
-  is gone and only the extracted files remain; that is how it saves space.
-  Compressing likewise removes the original files once they are in the zip.
-* Want to keep them? Tick "Keep the archive" or "Keep the originals" in the
-  window (remembered for next time), or use the right-click entries
-  "Extract here, keep the archive" / "Compress to .zip, keep the originals".
-  Then nothing is removed, but the full disk space is needed.
-* Before it starts, ShrinkZip shows how much space it needs and asks you to
-  confirm. If the space isn't enough, it refuses and changes nothing.
+* Extracting KEEPS the archive, like any unzip program.
+* Low on disk space, or don't need the archive afterwards? Turn on
+  "Save space" in the window (remembered for next time), or use the
+  right-click entry "Extract here and delete the zip (saves space)". Then the
+  archive is USED UP: it shrinks while your files come out, and when it
+  finishes the .zip/.rar is gone and only the extracted files remain.
+* Compressing removes each original file once it is safely in the zip. To keep
+  them, tick "Keep the originals" in the window, or use the right-click entry
+  "Compress to .zip, keep the originals" (this needs the full disk space).
+* Before it starts, ShrinkZip shows in its window how much space it needs and
+  waits for you to press Start (you can still change the options first). If
+  the space isn't enough, it refuses and changes nothing.
 * Extract onto the SAME drive the archive is on, otherwise no space is saved.
 * You can stop at any moment: press Pause, close the window, even a power cut.
   Nothing is lost. It continues next time, automatically when Windows starts.
